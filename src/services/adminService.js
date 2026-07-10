@@ -1,56 +1,68 @@
 import api from './api'
 
-// ── Admin Service ───────────────────────────────────────────────────────────
-// All API calls for admin dashboard operations.
+// ── Admin Service ─────────────────────────────────────────────────────────────
+// All HTTP calls for admin dashboard operations.
 
-// ── Users ───────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// USERS
+// ═══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Get paginated list of all users.
- * @param {object} params - { page, limit, search, role, status }
+ * Get a paginated, filterable list of all users.
+ * GET /api/admin/users
+ * @param {object} params - { page, limit, search, role, status, sortBy, sortOrder }
  */
 export const getAllUsers = (params = {}) =>
-  api.get('/admin/users', { params })
+  api.get('/admin/users', { params: { limit: 10, page: 1, ...params } })
 
 /**
- * Get a single user's details.
- * @param {string} userId
+ * Get a single user's full profile.
+ * GET /api/admin/users/:id
  */
 export const getUserById = (userId) => api.get(`/admin/users/${userId}`)
 
 /**
- * Update a user's role or status.
- * @param {string} userId
- * @param {object} payload - { role, status }
+ * Update a user's role, status, or any other field.
+ * PATCH /api/admin/users/:id
+ * @param {object} payload - e.g. { status: 'active' } or { role: 'admin' }
  */
 export const updateUser = (userId, payload) =>
   api.patch(`/admin/users/${userId}`, payload)
 
 /**
- * Suspend or ban a user.
- * @param {string} userId
- * @param {object} payload - { reason, duration }
- */
-export const suspendUser = (userId, payload) =>
-  api.post(`/admin/users/${userId}/suspend`, payload)
-
-/**
- * Permanently delete a user.
- * @param {string} userId
- */
-export const deleteUser = (userId) => api.delete(`/admin/users/${userId}`)
-
-/**
- * Verify / approve a user's account.
- * @param {string} userId
+ * Grant verification badge to a donor.
+ * PATCH /api/admin/users/:id/verify
  */
 export const verifyUser = (userId) =>
   api.patch(`/admin/users/${userId}/verify`)
 
-// ── Reports ──────────────────────────────────────────────────────────────────
+/**
+ * Ban a user (sets status to 'banned').
+ * PATCH /api/admin/users/:id
+ */
+export const banUser = (userId) =>
+  api.patch(`/admin/users/${userId}`, { status: 'banned' })
+
+/**
+ * Unban a user (sets status back to 'active').
+ * PATCH /api/admin/users/:id
+ */
+export const unbanUser = (userId) =>
+  api.patch(`/admin/users/${userId}`, { status: 'active' })
+
+/**
+ * Permanently delete a user and all associated data.
+ * DELETE /api/admin/users/:id
+ */
+export const deleteUser = (userId) => api.delete(`/admin/users/${userId}`)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// REPORTS
+// ═══════════════════════════════════════════════════════════════════════════════
 
 /**
  * Get all reports with optional filters.
+ * GET /api/admin/reports
  * @param {object} params - { page, limit, status, type }
  */
 export const getReports = (params = {}) =>
@@ -58,43 +70,48 @@ export const getReports = (params = {}) =>
 
 /**
  * Get a single report by ID.
- * @param {string} reportId
+ * GET /api/admin/reports/:id
  */
 export const getReportById = (reportId) =>
   api.get(`/admin/reports/${reportId}`)
 
 /**
  * Resolve or dismiss a report.
- * @param {string} reportId
- * @param {object} payload - { action, note }
+ * PATCH /api/admin/reports/:id/resolve
+ * @param {object} payload - { action: 'resolve'|'dismiss', note? }
  */
 export const resolveReport = (reportId, payload) =>
   api.patch(`/admin/reports/${reportId}/resolve`, payload)
 
-// ── Dashboard Stats ──────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// DASHBOARD STATS
+// ═══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Get dashboard overview statistics.
+ * Get overview counts for the admin dashboard.
+ * GET /api/admin/stats
+ * Expected response: { totalUsers, totalDonors, totalRequesters, verifiedUsers, activeUsers, bannedUsers, pendingUsers }
  */
 export const getDashboardStats = () => api.get('/admin/stats')
 
 /**
- * Get chart data for a given metric over a time range.
- * @param {string} metric - e.g. 'donations', 'registrations'
+ * Get time-series chart data for a metric.
+ * GET /api/admin/stats/chart
+ * @param {string} metric - e.g. 'registrations', 'donations'
  * @param {string} range  - e.g. '7d', '30d', '90d'
  */
 export const getChartData = (metric, range = '30d') =>
-  api.get(`/admin/stats/chart`, { params: { metric, range } })
+  api.get('/admin/stats/chart', { params: { metric, range } })
 
-// ── Settings ─────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════════════════════════════
 
-/**
- * Get current platform settings.
- */
+/** GET /api/admin/settings */
 export const getSettings = () => api.get('/admin/settings')
 
 /**
- * Update platform settings.
+ * PUT /api/admin/settings
  * @param {object} payload
  */
 export const updateSettings = (payload) =>
