@@ -9,28 +9,32 @@ const SocketContext = createContext(null)
 // ── Provider ──────────────────────────────────────────────────────────────────
 export function SocketProvider({ children }) {
   const { token, isAuthenticated } = useAuth()
-  const socketRef  = useRef(null)
-  const [connected, setConnected]       = useState(false)
-  const [onlineUsers, setOnlineUsers]   = useState([])
+  const socketRef   = useRef(null)
+  const [connected, setConnected]     = useState(false)
+  const [onlineUsers, setOnlineUsers] = useState(new Set())
 
-  // ── Connect / Disconnect ─────────────────────────────────────────────────
+  // ── Lifecycle: create / destroy socket on auth change ─────────────────────
   useEffect(() => {
+    // Not authenticated → clean up
     if (!isAuthenticated || !token) {
-      // Disconnect if no auth
       if (socketRef.current) {
         socketRef.current.disconnect()
         socketRef.current = null
         setConnected(false)
+        setOnlineUsers(new Set())
       }
       return
     }
 
-    // Create socket with auth token
+    // Already connected → skip
+    if (socketRef.current?.connected) return
+
     const socket = io(SOCKET_URL, {
       auth: { token },
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     })
 
     socketRef.current = socket
@@ -46,76 +50,92 @@ export function SocketProvider({ children }) {
     })
 
     socket.on('connect_error', (err) => {
-      console.error('[Socket] Connection error:', err.message)
+      console.error('[Socket] Error:', err.message)
     })
 
+    // ── Online presence ──
     socket.on(SOCKET_EVENTS.USER_ONLINE, (userId) => {
-      setOnlineUsers((prev) => [...new Set([...prev, userId])])
+      setOnlineUsers((prev) => new Set([...prev, userId]))
     })
 
     socket.on(SOCKET_EVENTS.USER_OFFLINE, (userId) => {
-      setOnlineUsers((prev) => prev.filter((id) => id !== userId))
+      setOnlineUsers((prev) => {
+        const next = new Set(prev)
+        next.delete(userId)
+        return next
+      })
     })
 
     return () => {
       socket.disconnect()
       socketRef.current = null
       setConnected(false)
+      setOnlineUsers(new Set())
     }
   }, [isAuthenticated, token])
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  /** Join a conversation room. */
-  const joinConversation = useCallback((conversationId) => {
-    socketRef.current?.emit(SOCKET_EVENTS.JOIN_CONVERSATION, conversationId)
+  /**
+   * Emit a socket event with data.
+   * @param {string} event
+   * @param {any}    data
+   */
+  const emit = useCallback((event, data) => {
+    socketRef.current?.emit(event, data)
   }, [])
 
-  /** Leave a conversation room. */
-  const leaveConversation = useCallback((conversationId) => {
-    socketRef.current?.emit(SOCKET_EVENTS.LEAVE_CONVERSATION, conversationId)
-  }, [])
-
-  /** Emit a typing-start event. */
-  const emitTypingStart = useCallback((conversationId) => {
-    socketRef.current?.emit(SOCKET_EVENTS.TYPING_START, { conversationId })
-  }, [])
-
-  /** Emit a typing-stop event. */
-  const emitTypingStop = useCallback((conversationId) => {
-    socketRef.current?.emit(SOCKET_EVENTS.TYPING_STOP, { conversationId })
-  }, [])
-
-  /** Register a one-time or persistent socket event listener. */
+  /**
+   * Subscribe to a socket event. Returns a cleanup function.
+   * @param {string}   event
+   * @param {Function} handler
+   */
   const on = useCallback((event, handler) => {
     socketRef.current?.on(event, handler)
   }, [])
 
-  /** Remove a socket event listener. */
+  /**
+   * Unsubscribe from a socket event.
+   * @param {string}   event
+   * @param {Function} handler
+   */
   const off = useCallback((event, handler) => {
     socketRef.current?.off(event, handler)
   }, [])
 
-  /** Check if a user is currently online. */
+  /**
+   * Join a conversation room.
+   * @param {string} conversationId
+   */
+  const joinRoom = useCallback((conversationId) => {
+    socketRef.current?.emit(SOCKET_EVENTS.JOIN_ROOM, { conversationId })
+  }, [])
+
+  /**
+   * Check whether a user is currently online.
+   * @param {string} userId
+   * @returns {boolean}
+   */
   const isUserOnline = useCallback(
-    (userId) => onlineUsers.includes(userId),
+    (userId) => onlineUsers.has(userId),
     [onlineUsers]
   )
 
   const value = {
-    socket: socketRef.current,
     connected,
     onlineUsers,
     isUserOnline,
-    joinConversation,
-    leaveConversation,
-    emitTypingStart,
-    emitTypingStop,
+    emit,
     on,
     off,
+    joinRoom,
   }
 
-  return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>
+  return (
+    <SocketContext.Provider value={value}>
+      {children}
+    </SocketContext.Provider>
+  )
 }
 
 // ── Hook ──────────────────────────────────────────────────────────────────────

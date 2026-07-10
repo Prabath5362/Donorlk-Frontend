@@ -55,20 +55,16 @@ export const TOAST_DURATION = {
 // ── Socket Events ─────────────────────────────────────────────────────────────
 export const SOCKET_EVENTS = {
   // Client → Server
-  JOIN_CONVERSATION:   'join_conversation',
-  LEAVE_CONVERSATION:  'leave_conversation',
-  SEND_MESSAGE:        'send_message',
-  TYPING_START:        'typing_start',
-  TYPING_STOP:         'typing_stop',
+  JOIN_ROOM:       'join_room',
+  SEND_MESSAGE:    'send_message',
+  TYPING:          'typing',
+  STOP_TYPING:     'stop_typing',
 
   // Server → Client
-  NEW_MESSAGE:         'new_message',
-  MESSAGE_DELIVERED:   'message_delivered',
-  MESSAGE_READ:        'message_read',
-  USER_TYPING:         'user_typing',
-  USER_STOPPED_TYPING: 'user_stopped_typing',
-  USER_ONLINE:         'user_online',
-  USER_OFFLINE:        'user_offline',
+  RECEIVE_MESSAGE: 'receive_message',
+  MESSAGE_READ:    'message_read',
+  USER_ONLINE:     'user_online',
+  USER_OFFLINE:    'user_offline',
 }
 
 // ── Chart Colors ─────────────────────────────────────────────────────────────
